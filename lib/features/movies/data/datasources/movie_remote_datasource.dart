@@ -79,9 +79,33 @@ class MovieRemoteDataSourceImpl implements MovieRemoteDataSource {
         '${ApiConstants.movieDetail}$movieId',
         queryParameters: {
           'append_to_response': 'credits,videos,recommendations,reviews',
+          'include_video_language': 'id,en,null',
         },
       );
-      return MovieDetailModel.fromJson(response.data as Map<String, dynamic>);
+      
+      var model = MovieDetailModel.fromJson(response.data as Map<String, dynamic>);
+      
+      // Fallback for overview if empty
+      if (model.overview == null || model.overview!.trim().isEmpty) {
+        try {
+          final enResponse = await dio.get(
+            '${ApiConstants.movieDetail}$movieId',
+            queryParameters: {
+              'language': 'en-US',
+            },
+          );
+          final enOverview = enResponse.data['overview'] as String?;
+          if (enOverview != null && enOverview.isNotEmpty) {
+            final json = response.data as Map<String, dynamic>;
+            json['overview'] = enOverview;
+            model = MovieDetailModel.fromJson(json);
+          }
+        } catch (_) {
+          // Ignore error on fallback
+        }
+      }
+      
+      return model;
     } on DioException catch (e) {
       throw _handleDioError(e);
     }

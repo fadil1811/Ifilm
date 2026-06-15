@@ -22,3 +22,21 @@ subprojects {
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }
+
+subprojects {
+    pluginManager.withPlugin("com.android.library") {
+        val androidExt = project.extensions.getByName("android")
+        if (androidExt is com.android.build.gradle.LibraryExtension) {
+            if (androidExt.namespace == null) {
+                val manifest = file("src/main/AndroidManifest.xml")
+                if (manifest.exists()) {
+                    val content = manifest.readText()
+                    val match = Regex("package=\"([a-zA-Z0-9_\\\\.]+)\"").find(content)
+                    if (match != null) {
+                        androidExt.namespace = match.groupValues[1]
+                    }
+                }
+            }
+        }
+    }
+}

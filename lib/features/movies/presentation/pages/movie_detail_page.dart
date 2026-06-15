@@ -12,6 +12,7 @@ import '../../../../core/utils/helpers.dart';
 import '../../../../shared/widgets/movie_card.dart';
 import '../../domain/entities/movie_entity.dart';
 import '../bloc/movie_detail_bloc.dart';
+import '../../../favorite/presentation/bloc/favorite_bloc.dart';
 
 class MovieDetailPage extends StatefulWidget {
   final int movieId;
@@ -28,7 +29,6 @@ class MovieDetailPage extends StatefulWidget {
 }
 
 class _MovieDetailPageState extends State<MovieDetailPage> {
-  bool _isFavorite = false;
   YoutubePlayerController? _ytController;
   bool _showPlayer = false;
 
@@ -36,19 +36,26 @@ class _MovieDetailPageState extends State<MovieDetailPage> {
   void initState() {
     super.initState();
     context.read<MovieDetailBloc>().add(LoadMovieDetail(widget.movieId));
+    if (context.read<FavoriteBloc>().state is! FavoriteLoaded) {
+      context.read<FavoriteBloc>().add(LoadFavoritesEvent());
+    }
   }
 
   @override
   void dispose() {
-    _ytController?.dispose();
+    _ytController?.close();
     super.dispose();
   }
 
   void _playTrailer(String key) {
     setState(() {
-      _ytController = YoutubePlayerController(
-        initialVideoId: key,
-        flags: const YoutubePlayerFlags(autoPlay: true, mute: false),
+      _ytController = YoutubePlayerController.fromVideoId(
+        videoId: key,
+        autoPlay: true,
+        params: const YoutubePlayerParams(
+          mute: false,
+          showFullscreenButton: true,
+        ),
       );
       _showPlayer = true;
     });
@@ -84,7 +91,7 @@ class _MovieDetailPageState extends State<MovieDetailPage> {
   Widget _buildLoadingState() {
     return CustomScrollView(
       slivers: [
-        SliverAppBar(expandedHeight: 280, pinned: true),
+        const SliverAppBar(expandedHeight: 280, pinned: true),
         SliverToBoxAdapter(
           child: Shimmer.fromColors(
             baseColor: AppColors.shimmerBase,
@@ -137,27 +144,56 @@ class _MovieDetailPageState extends State<MovieDetailPage> {
                 color: Colors.black54,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: IconButton(
-                icon: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 300),
-                  child: Icon(
-                    _isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                    key: ValueKey(_isFavorite),
-                    color: _isFavorite ? AppColors.primary : Colors.white,
-                  ),
-                ),
-                onPressed: () {
-                  setState(() => _isFavorite = !_isFavorite);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        _isFavorite
-                            ? AppStrings.ditambahkanKeFavorit
-                            : AppStrings.dihapusDariFavorit,
+              child: BlocBuilder<FavoriteBloc, FavoriteState>(
+                builder: (context, favState) {
+                  bool isFav = false;
+                  if (favState is FavoriteLoaded) {
+                    isFav = favState.favorites.any((m) => m.id == movie.id);
+                  }
+                  return IconButton(
+                    icon: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 300),
+                      child: Icon(
+                        isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                        key: ValueKey(isFav),
+                        color: isFav ? AppColors.primary : Colors.white,
                       ),
-                      behavior: SnackBarBehavior.floating,
-                      duration: const Duration(seconds: 2),
                     ),
+                    onPressed: () {
+                      if (isFav) {
+                        context.read<FavoriteBloc>().add(RemoveFromFavoritesEvent(movie.id));
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(AppStrings.dihapusDariFavorit),
+                            behavior: SnackBarBehavior.floating,
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
+                      } else {
+                        final movieEntity = widget.moviePreview ?? MovieEntity(
+                          id: movie.id,
+                          title: movie.title,
+                          overview: movie.overview,
+                          posterPath: movie.posterPath,
+                          backdropPath: movie.backdropPath,
+                          voteAverage: movie.voteAverage,
+                          voteCount: movie.voteCount,
+                          releaseDate: movie.releaseDate,
+                          genreIds: movie.genres.map((g) => g.id).toList(),
+                          originalLanguage: movie.originalLanguage,
+                          adult: false,
+                          popularity: 0.0,
+                        );
+                        context.read<FavoriteBloc>().add(AddToFavoritesEvent(movieEntity));
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(AppStrings.ditambahkanKeFavorit),
+                            behavior: SnackBarBehavior.floating,
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
+                      }
+                    },
                   );
                 },
               ),
@@ -221,7 +257,7 @@ class _MovieDetailPageState extends State<MovieDetailPage> {
                             if (movie.tagline != null && movie.tagline!.isNotEmpty)
                               Text(
                                 movie.tagline!,
-                                style: TextStyle(
+                                style: const TextStyle(
                                   color: AppColors.textSecondaryDark,
                                   fontSize: 12,
                                   fontStyle: FontStyle.italic,
@@ -264,61 +300,32 @@ class _MovieDetailPageState extends State<MovieDetailPage> {
                 const SizedBox(height: 20),
 
                 // === TRAILER BUTTON ===
-                if (trailers.isNotEmpty) ...[
-                  if (_showPlayer && _ytController != null)
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: YoutubePlayer(
-                        controller: _ytController!,
-                        showVideoProgressIndicator: true,
-                        progressIndicatorColor: AppColors.primary,
+                if (_showPlayer && _ytController != null)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: YoutubePlayer(
+                      controller: _ytController!,
+                    ),
+                  )
+                else
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: trailers.isNotEmpty ? () => _playTrailer(trailers.first.key) : null,
+                      icon: Icon(trailers.isNotEmpty ? Icons.play_circle_fill_rounded : Icons.videocam_off_rounded),
+                      label: Text(
+                        trailers.isNotEmpty ? 'Tonton Trailer' : 'Trailer Tidak Tersedia', 
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)
                       ),
-                    )
-                  else
-                    GestureDetector(
-                      onTap: () => _playTrailer(trailers.first.key),
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: CachedNetworkImage(
-                              imageUrl:
-                                  'https://img.youtube.com/vi/${trailers.first.key}/hqdefault.jpg',
-                              height: 200,
-                              width: double.infinity,
-                              fit: BoxFit.cover,
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: AppColors.primary,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 32),
-                          ),
-                          Positioned(
-                            bottom: 0,
-                            left: 0,
-                            right: 0,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                              decoration: BoxDecoration(
-                                color: Colors.black54,
-                                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(12)),
-                              ),
-                              child: Text(
-                                trailers.first.name,
-                                style: const TextStyle(color: Colors.white, fontSize: 12),
-                              ),
-                            ),
-                          ),
-                        ],
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        backgroundColor: trailers.isNotEmpty ? AppColors.primary : Colors.grey.withValues(alpha: 0.2),
+                        foregroundColor: trailers.isNotEmpty ? Colors.white : Colors.white54,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
                     ),
-                  const SizedBox(height: 20),
-                ],
+                  ),
+                const SizedBox(height: 20),
 
                 // === GENRES ===
                 if (movie.genres.isNotEmpty) ...[
@@ -329,9 +336,9 @@ class _MovieDetailPageState extends State<MovieDetailPage> {
                         .map((g) => Container(
                               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                               decoration: BoxDecoration(
-                                color: AppColors.primary.withOpacity(0.2),
+                                color: AppColors.primary.withValues(alpha: 0.2),
                                 borderRadius: BorderRadius.circular(20),
-                                border: Border.all(color: AppColors.primary.withOpacity(0.4)),
+                                border: Border.all(color: AppColors.primary.withValues(alpha: 0.4)),
                               ),
                               child: Text(
                                 g.name,
@@ -348,14 +355,18 @@ class _MovieDetailPageState extends State<MovieDetailPage> {
                 ],
 
                 // === SYNOPSIS ===
-                _SectionTitle(title: AppStrings.sinopsis),
+                const _SectionTitle(title: AppStrings.sinopsis),
                 const SizedBox(height: 8),
-                _ExpandableText(text: movie.overview ?? 'Tidak ada sinopsis tersedia.'),
+                _ExpandableText(
+                  text: (movie.overview == null || movie.overview!.trim().isEmpty) 
+                      ? 'Tidak ada sinopsis tersedia.' 
+                      : movie.overview!
+                ),
                 const SizedBox(height: 20),
 
                 // === CAST ===
                 if (movie.cast.isNotEmpty) ...[
-                  _SectionTitle(title: AppStrings.pemain),
+                  const _SectionTitle(title: AppStrings.pemain),
                   const SizedBox(height: 12),
                   SizedBox(
                     height: 130,
@@ -373,7 +384,7 @@ class _MovieDetailPageState extends State<MovieDetailPage> {
                                 borderRadius: BorderRadius.circular(40),
                                 child: cast.profilePath != null
                                     ? CachedNetworkImage(
-                                        imageUrl: ApiConstants.profileUrl(cast.profilePath),
+                                        imageUrl: ApiConstants.profileUrl(cast.profilePath!),
                                         width: 70,
                                         height: 70,
                                         fit: BoxFit.cover,
@@ -400,7 +411,68 @@ class _MovieDetailPageState extends State<MovieDetailPage> {
                                   maxLines: 1,
                                   textAlign: TextAlign.center,
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
+                                  style: const TextStyle(
+                                    fontSize: 9,
+                                    color: AppColors.textSecondaryDark,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                ],
+
+                // === CREW ===
+                if (movie.crew.isNotEmpty) ...[
+                  const _SectionTitle(title: 'Kru & Tim Produksi'),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    height: 130,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: movie.crew.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 12),
+                      itemBuilder: (context, index) {
+                        final crew = movie.crew[index];
+                        return SizedBox(
+                          width: 80,
+                          child: Column(
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(40),
+                                child: crew.profilePath != null
+                                    ? CachedNetworkImage(
+                                        imageUrl: ApiConstants.profileUrl(crew.profilePath!),
+                                        width: 70,
+                                        height: 70,
+                                        fit: BoxFit.cover,
+                                      )
+                                    : Container(
+                                        width: 70,
+                                        height: 70,
+                                        color: AppColors.darkCard,
+                                        child: const Icon(Icons.person_rounded,
+                                            color: AppColors.textSecondaryDark),
+                                      ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                crew.name,
+                                maxLines: 2,
+                                textAlign: TextAlign.center,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
+                              ),
+                              if (crew.job != null)
+                                Text(
+                                  crew.job!,
+                                  maxLines: 1,
+                                  textAlign: TextAlign.center,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
                                     fontSize: 9,
                                     color: AppColors.textSecondaryDark,
                                   ),
@@ -416,7 +488,7 @@ class _MovieDetailPageState extends State<MovieDetailPage> {
 
                 // === RECOMMENDATIONS ===
                 if (movie.recommendations.isNotEmpty) ...[
-                  _SectionTitle(title: AppStrings.rekomendasiFilm),
+                  const _SectionTitle(title: AppStrings.rekomendasiFilm),
                   const SizedBox(height: 12),
                   SizedBox(
                     height: 200,
@@ -441,7 +513,7 @@ class _MovieDetailPageState extends State<MovieDetailPage> {
 
                 // === REVIEWS ===
                 if (movie.reviews.isNotEmpty) ...[
-                  _SectionTitle(title: AppStrings.ulasan),
+                  const _SectionTitle(title: AppStrings.ulasan),
                   const SizedBox(height: 12),
                   ...movie.reviews.take(5).map((review) => _ReviewCard(review: review)),
                   const SizedBox(height: 20),
@@ -498,7 +570,7 @@ class _InfoChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: AppColors.textSecondaryDark),
+          const Icon(Icons.info_outline, size: 14, color: AppColors.textSecondaryDark),
           const SizedBox(width: 6),
           Text(
             label,
@@ -518,8 +590,8 @@ class _SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Container(width: 4, height: 20, color: AppColors.primary,
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(2)),
+        Container(width: 4, height: 20,
+          decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(2)),
         ),
         const SizedBox(width: 8),
         Text(
@@ -586,7 +658,7 @@ class _ReviewCard extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 20,
-                backgroundColor: AppColors.primary.withOpacity(0.3),
+                backgroundColor: AppColors.primary.withValues(alpha: 0.3),
                 backgroundImage: review.avatarPath != null
                     ? NetworkImage(ApiConstants.profileUrl(review.avatarPath))
                     : null,
@@ -624,7 +696,7 @@ class _ReviewCard extends StatelessWidget {
             review.content,
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: AppColors.textSecondaryDark, fontSize: 13, height: 1.6),
+            style: const TextStyle(color: AppColors.textSecondaryDark, fontSize: 13, height: 1.6),
           ),
         ],
       ),
