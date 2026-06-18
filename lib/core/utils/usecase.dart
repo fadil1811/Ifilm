@@ -12,7 +12,8 @@ class NoParams {
 
 class PaginationParams {
   final int page;
-  const PaginationParams({this.page = 1});
+  final int? year;
+  const PaginationParams({this.page = 1, this.year});
 }
 
 class MovieIdParams {

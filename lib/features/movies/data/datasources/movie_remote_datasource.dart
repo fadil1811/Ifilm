@@ -5,10 +5,11 @@ import '../../../../core/errors/exceptions.dart';
 import '../models/movie_model.dart';
 
 abstract class MovieRemoteDataSource {
-  Future<MovieListResultModel> getPopularMovies({int page = 1});
-  Future<MovieListResultModel> getTopRatedMovies({int page = 1});
-  Future<MovieListResultModel> getUpcomingMovies({int page = 1});
-  Future<MovieListResultModel> getNowPlayingMovies({int page = 1});
+  Future<MovieListResultModel> getAllMovies({int page = 1, int? year});
+  Future<MovieListResultModel> getPopularMovies({int page = 1, int? year});
+  Future<MovieListResultModel> getTopRatedMovies({int page = 1, int? year});
+  Future<MovieListResultModel> getUpcomingMovies({int page = 1, int? year});
+  Future<MovieListResultModel> getNowPlayingMovies({int page = 1, int? year});
   Future<MovieDetailModel> getMovieDetail(int movieId);
   Future<List<GenreModel>> getGenres();
   Future<MovieListResultModel> getMoviesByGenre({required List<int> genreIds, int page = 1});
@@ -21,11 +22,13 @@ class MovieRemoteDataSourceImpl implements MovieRemoteDataSource {
   MovieRemoteDataSourceImpl(this.dio);
 
   @override
-  Future<MovieListResultModel> getPopularMovies({int page = 1}) async {
+  Future<MovieListResultModel> getAllMovies({int page = 1, int? year}) async {
     try {
       final response = await dio.get(
-        ApiConstants.popularMovies,
-        queryParameters: {'page': page},
+        '/discover/movie',
+        queryParameters: year != null
+            ? {'page': page, 'primary_release_year': year, 'sort_by': 'popularity.desc'}
+            : {'page': page, 'sort_by': 'popularity.desc'},
       );
       return MovieListResultModel.fromJson(response.data as Map<String, dynamic>);
     } on DioException catch (e) {
@@ -34,11 +37,13 @@ class MovieRemoteDataSourceImpl implements MovieRemoteDataSource {
   }
 
   @override
-  Future<MovieListResultModel> getTopRatedMovies({int page = 1}) async {
+  Future<MovieListResultModel> getPopularMovies({int page = 1, int? year}) async {
     try {
       final response = await dio.get(
-        ApiConstants.topRatedMovies,
-        queryParameters: {'page': page},
+        year != null ? '/discover/movie' : ApiConstants.popularMovies,
+        queryParameters: year != null
+            ? {'page': page, 'primary_release_year': year, 'sort_by': 'popularity.desc'}
+            : {'page': page},
       );
       return MovieListResultModel.fromJson(response.data as Map<String, dynamic>);
     } on DioException catch (e) {
@@ -47,11 +52,13 @@ class MovieRemoteDataSourceImpl implements MovieRemoteDataSource {
   }
 
   @override
-  Future<MovieListResultModel> getUpcomingMovies({int page = 1}) async {
+  Future<MovieListResultModel> getTopRatedMovies({int page = 1, int? year}) async {
     try {
       final response = await dio.get(
-        ApiConstants.upcomingMovies,
-        queryParameters: {'page': page},
+        year != null ? '/discover/movie' : ApiConstants.topRatedMovies,
+        queryParameters: year != null
+            ? {'page': page, 'primary_release_year': year, 'sort_by': 'vote_average.desc', 'vote_count.gte': 200}
+            : {'page': page},
       );
       return MovieListResultModel.fromJson(response.data as Map<String, dynamic>);
     } on DioException catch (e) {
@@ -60,11 +67,28 @@ class MovieRemoteDataSourceImpl implements MovieRemoteDataSource {
   }
 
   @override
-  Future<MovieListResultModel> getNowPlayingMovies({int page = 1}) async {
+  Future<MovieListResultModel> getUpcomingMovies({int page = 1, int? year}) async {
     try {
       final response = await dio.get(
-        ApiConstants.nowPlayingMovies,
-        queryParameters: {'page': page},
+        year != null ? '/discover/movie' : ApiConstants.upcomingMovies,
+        queryParameters: year != null
+            ? {'page': page, 'primary_release_year': year, 'sort_by': 'popularity.desc'}
+            : {'page': page},
+      );
+      return MovieListResultModel.fromJson(response.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      throw _handleDioError(e);
+    }
+  }
+
+  @override
+  Future<MovieListResultModel> getNowPlayingMovies({int page = 1, int? year}) async {
+    try {
+      final response = await dio.get(
+        year != null ? '/discover/movie' : ApiConstants.nowPlayingMovies,
+        queryParameters: year != null
+            ? {'page': page, 'primary_release_year': year, 'with_release_type': '2|3', 'sort_by': 'popularity.desc'}
+            : {'page': page},
       );
       return MovieListResultModel.fromJson(response.data as Map<String, dynamic>);
     } on DioException catch (e) {

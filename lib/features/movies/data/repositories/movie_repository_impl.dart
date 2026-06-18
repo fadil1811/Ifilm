@@ -17,33 +17,41 @@ class MovieRepositoryImpl implements MovieRepository {
   });
 
   @override
-  Future<Either<Failure, MovieListResult>> getPopularMovies({int page = 1}) async {
+  Future<Either<Failure, MovieListResult>> getAllMovies({int page = 1, int? year}) async {
     return _safeApiCall(() async {
-      final result = await remoteDataSource.getPopularMovies(page: page);
+      final result = await remoteDataSource.getAllMovies(page: page, year: year);
       return result.toEntity();
     });
   }
 
   @override
-  Future<Either<Failure, MovieListResult>> getTopRatedMovies({int page = 1}) async {
+  Future<Either<Failure, MovieListResult>> getPopularMovies({int page = 1, int? year}) async {
     return _safeApiCall(() async {
-      final result = await remoteDataSource.getTopRatedMovies(page: page);
+      final result = await remoteDataSource.getPopularMovies(page: page, year: year);
       return result.toEntity();
     });
   }
 
   @override
-  Future<Either<Failure, MovieListResult>> getUpcomingMovies({int page = 1}) async {
+  Future<Either<Failure, MovieListResult>> getTopRatedMovies({int page = 1, int? year}) async {
     return _safeApiCall(() async {
-      final result = await remoteDataSource.getUpcomingMovies(page: page);
+      final result = await remoteDataSource.getTopRatedMovies(page: page, year: year);
       return result.toEntity();
     });
   }
 
   @override
-  Future<Either<Failure, MovieListResult>> getNowPlayingMovies({int page = 1}) async {
+  Future<Either<Failure, MovieListResult>> getUpcomingMovies({int page = 1, int? year}) async {
     return _safeApiCall(() async {
-      final result = await remoteDataSource.getNowPlayingMovies(page: page);
+      final result = await remoteDataSource.getUpcomingMovies(page: page, year: year);
+      return result.toEntity();
+    });
+  }
+
+  @override
+  Future<Either<Failure, MovieListResult>> getNowPlayingMovies({int page = 1, int? year}) async {
+    return _safeApiCall(() async {
+      final result = await remoteDataSource.getNowPlayingMovies(page: page, year: year);
       return result.toEntity();
     });
   }

@@ -56,6 +56,7 @@ Future<void> initDependencies() async {
   );
 
   // Use Cases
+  sl.registerLazySingleton(() => GetAllMovies(sl()));
   sl.registerLazySingleton(() => GetPopularMovies(sl()));
   sl.registerLazySingleton(() => GetTopRatedMovies(sl()));
   sl.registerLazySingleton(() => GetUpcomingMovies(sl()));
@@ -66,6 +67,7 @@ Future<void> initDependencies() async {
   sl.registerLazySingleton(() => GetMoviesByGenre(sl()));
 
   // BLoC
+  sl.registerFactory(() => AllMoviesBloc(sl()));
   sl.registerFactory(() => PopularMoviesBloc(sl()));
   sl.registerFactory(() => TopRatedMoviesBloc(sl()));
   sl.registerFactory(() => UpcomingMoviesBloc(sl()));

@@ -5,13 +5,23 @@ import '../../../../core/utils/usecase.dart';
 import '../entities/movie_entity.dart';
 import '../repositories/movie_repository.dart';
 
+class GetAllMovies implements UseCase<MovieListResult, PaginationParams> {
+  final MovieRepository repository;
+  GetAllMovies(this.repository);
+
+  @override
+  Future<Either<Failure, MovieListResult>> call(PaginationParams params) {
+    return repository.getAllMovies(page: params.page, year: params.year);
+  }
+}
+
 class GetPopularMovies implements UseCase<MovieListResult, PaginationParams> {
   final MovieRepository repository;
   GetPopularMovies(this.repository);
 
   @override
   Future<Either<Failure, MovieListResult>> call(PaginationParams params) {
-    return repository.getPopularMovies(page: params.page);
+    return repository.getPopularMovies(page: params.page, year: params.year);
   }
 }
 
@@ -21,7 +31,7 @@ class GetTopRatedMovies implements UseCase<MovieListResult, PaginationParams> {
 
   @override
   Future<Either<Failure, MovieListResult>> call(PaginationParams params) {
-    return repository.getTopRatedMovies(page: params.page);
+    return repository.getTopRatedMovies(page: params.page, year: params.year);
   }
 }
 
@@ -31,7 +41,7 @@ class GetUpcomingMovies implements UseCase<MovieListResult, PaginationParams> {
 
   @override
   Future<Either<Failure, MovieListResult>> call(PaginationParams params) {
-    return repository.getUpcomingMovies(page: params.page);
+    return repository.getUpcomingMovies(page: params.page, year: params.year);
   }
 }
 
@@ -41,7 +51,7 @@ class GetNowPlayingMovies implements UseCase<MovieListResult, PaginationParams> 
 
   @override
   Future<Either<Failure, MovieListResult>> call(PaginationParams params) {
-    return repository.getNowPlayingMovies(page: params.page);
+    return repository.getNowPlayingMovies(page: params.page, year: params.year);
   }
 }
 

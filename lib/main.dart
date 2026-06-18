@@ -48,6 +48,9 @@ class IFilmApp extends StatelessWidget {
         BlocProvider<ThemeCubit>(
           create: (_) => sl<ThemeCubit>(),
         ),
+        BlocProvider<AllMoviesBloc>(
+          create: (_) => sl<AllMoviesBloc>(),
+        ),
         BlocProvider<PopularMoviesBloc>(
           create: (_) => sl<PopularMoviesBloc>(),
         ),
